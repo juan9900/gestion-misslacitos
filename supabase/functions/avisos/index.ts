@@ -7,7 +7,7 @@
 //   { "modo": "clave" }   → devuelve la clave PÚBLICA para que el teléfono se suscriba.
 //   { "modo": "prueba" }  → manda un aviso de prueba solo a los teléfonos de quien lo pide
 //                           (exige la sesión de un miembro en Authorization).
-//   { "modo": "diario" }  → el resumen del día a todos. Solo una vez al día y desde las 7 am (Caracas);
+//   { "modo": "diario" }  → el resumen del día a todos. Solo una vez al día y desde las 9 am (Caracas);
 //                           si se llama de más, no hace nada.
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -85,19 +85,19 @@ Deno.serve(async (req) => {
       const s = await sb.from("push_subs").select("endpoint, sub").eq("user_id", uid);
       return json(await enviar(s.data || [], {
         title: "Miss Lacitoss",
-        body: "¡Listo! Los avisos funcionan. Cada mañana te cuento lo que hay que hacer.",
-        url: "./",
+        body: "¡Listo! Los avisos funcionan. Cada mañana a las 9 te cuento qué pedidos entregar y cómo van los demás.",
+        url: "./?ir=hoy",
       }));
     }
 
     if (body.modo === "diario") {
-      // reclama el envío de hoy (una sola vez, desde las 7 am de Caracas) y trae el resumen
+      // reclama el envío de hoy (una sola vez, desde las 9 am de Caracas) y trae el resumen
       const r = await sb.rpc("ml_push_reclamar");
       if (r.error) throw r.error;
-      const res = r.data as { enviar: boolean; texto?: string; motivo?: string };
+      const res = r.data as { enviar: boolean; texto?: string; titulo?: string; motivo?: string };
       if (!res?.enviar) return json({ enviado: false, motivo: res?.motivo });
       const s = await sb.from("push_subs").select("endpoint, sub");
-      return json({ enviado: true, ...(await enviar(s.data || [], { title: "Miss Lacitoss · hoy", body: res.texto, url: "./" })) });
+      return json({ enviado: true, ...(await enviar(s.data || [], { title: res.titulo || "Tu día en Miss Lacitoss", body: res.texto, url: "./?ir=hoy" })) });
     }
     return json({ error: "modo desconocido" }, 400);
   } catch (e) {

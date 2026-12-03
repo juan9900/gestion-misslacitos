@@ -35,6 +35,9 @@ let cb=null;
 const getS=()=>{try{return JSON.parse(localStorage.getItem('ml-sesion'))}catch(e){return null}};
 window.supabase={createClient(){return{
  from:(tabla)=>tabla=='respaldos'?new R():tabla=='push_subs'?subsTabla():new Q(),
+ /* tiempo real simulado: la prueba dispara window.__RT.fire() como si otro teléfono cambiara algo */
+ channel(){const ch={cbs:[],on(t,f,cb){this.cbs.push(cb);return this},subscribe(fn){window.__RT=this;this.fire=()=>this.cbs.forEach(c=>c({}));setTimeout(()=>fn&&fn('SUBSCRIBED'),0);return this}};return ch},
+ removeChannel(){window.__RT=null},
  functions:{async invoke(nombre,{body}){const L=JSON.parse(localStorage.getItem('FAKE_FN')||'[]');L.push(body);localStorage.setItem('FAKE_FN',JSON.stringify(L));
   if(body.modo=='clave')return{data:{publica:'BENSS1_ktHoq'+'A'.repeat(75)},error:null};
   if(body.modo=='prueba')return{data:{ok:JSON.parse(localStorage.getItem('FAKE_SUBS')||'[]').length,total:1},error:null};return{data:null,error:{message:'?'}}}},

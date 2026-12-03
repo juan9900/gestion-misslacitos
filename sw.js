@@ -1,5 +1,5 @@
 // Permite abrir la app sin internet. Cambia VERSION cuando publiques cambios.
-const VERSION = 'ml-v16';
+const VERSION = 'ml-v17';
 const BASE = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 // Librerías y fuentes (con versión fija): se guardan la primera vez que se usan.
 const CDN = [
@@ -71,16 +71,18 @@ self.addEventListener('push', e => {
     badge: 'icon-192.png',
     tag: 'resumen',
     renotify: true,
-    data: { url: d.url || './' }
+    data: { url: d.url || './?ir=hoy' }
   }));
 });
 
-// Al tocar el aviso se abre la app (o se trae al frente si ya estaba abierta)
+// Al tocar el aviso se abre la app en "Cómo van" (o se trae al frente si ya estaba abierta)
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const destino = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
-    for (const w of ws) { if (w.url.startsWith(self.registration.scope) && 'focus' in w) return w.focus(); }
+    const ir = new URL(destino).searchParams.get('ir') || '';
+    // si la app ya estaba abierta, se trae al frente y se le dice a qué pantalla ir
+    for (const w of ws) { if (w.url.startsWith(self.registration.scope) && 'focus' in w) { if (ir) w.postMessage({ ir }); return w.focus(); } }
     return self.clients.openWindow(destino);
   }));
 });

@@ -75,43 +75,85 @@ select jsonb_build_object(
                     and not coalesce((data->>'hecho')::boolean, false)))
 $f$;
 
--- Reclama el envío de hoy (una sola vez al día, desde las 7 am de Caracas) y arma el texto.
--- Solo cantidades y totales: el aviso se ve en la pantalla bloqueada.
+-- Pedidos sin entregar con el primer nombre de la clienta y lo que lleva (para el aviso de la mañana)
+create or replace function public.ml_pend() returns table (quien text, que text, entrega text, etapa text)
+language sql stable security definer set search_path = public as $f$
+  select coalesce(nullif(split_part(trim(c.data->>'nombre'), ' ', 1), ''), 'Venta rápida'),
+         coalesce((p.data->'items'->0->>'cant') || ' ' || (p.data->'items'->0->>'nombre'), 'pedido')
+           || case when jsonb_array_length(coalesce(p.data->'items', '[]'::jsonb)) > 1 then ' y más' else '' end,
+         nullif(p.data->>'entrega', ''),
+         case when p.data->>'etapa' in ('haciendo', 'listo') then p.data->>'etapa' else 'anotado' end
+  from public.registros p
+  left join public.registros c on c.coleccion = 'clientas' and not c.borrado and c.id = p.data->>'clienteId'
+  where p.coleccion = 'pedidos' and not p.borrado and not coalesce((p.data->>'entregado')::boolean, false)
+$f$;
+
+-- Reclama el envío de hoy (una sola vez al día, desde las 9 am de Caracas) y arma el texto:
+-- qué entregar hoy (con nombres), los atrasados, cómo van los demás y lo que falta cobrar.
 create or replace function public.ml_push_reclamar() returns jsonb
 language plpgsql security definer set search_path = public as $f$
 declare
   ahora timestamp := now() at time zone 'America/Caracas';
-  r jsonb; partes text[] := '{}'; n int;
+  h text := (ahora::date)::text;
+  r jsonb; partes text[] := '{}'; estado text[] := '{}'; n int; l text;
 begin
-  if extract(hour from ahora) < 7 then return jsonb_build_object('enviar', false, 'motivo', 'antes de las 7'); end if;
+  if extract(hour from ahora) < 9 then return jsonb_build_object('enviar', false, 'motivo', 'antes de las 9'); end if;
   update public.push_config set ultimo_envio = ahora::date
    where id = 1 and (ultimo_envio is null or ultimo_envio < ahora::date);
   if not found then return jsonb_build_object('enviar', false, 'motivo', 'ya se envió hoy o faltan claves'); end if;
   r := public.ml_resumen();
-  n := (r->>'entregas_hoy')::int;
-  if n > 0 then partes := partes || (case when n = 1 then 'Hoy entregas 1 pedido' else 'Hoy entregas ' || n || ' pedidos' end); end if;
-  n := (r->>'atrasados')::int;
-  if n > 0 then partes := partes || (n || case when n = 1 then ' pedido atrasado' else ' pedidos atrasados' end); end if;
+
+  select count(*) into n from public.ml_pend() where entrega = h;
+  if n > 0 then
+    select string_agg(quien || ' (' || que || ')', ', ') into l
+      from (select quien, que from public.ml_pend() where entrega = h order by quien limit 3) s;
+    partes := partes || ('Entregar hoy: ' || l || case when n > 3 then ' y ' || (n - 3) || ' más' else '' end);
+  end if;
+  select count(*) into n from public.ml_pend() where entrega < h;
+  if n > 0 then
+    select string_agg(quien, ', ') into l
+      from (select quien from public.ml_pend() where entrega < h order by entrega limit 3) s;
+    partes := partes || ('Atrasados: ' || l || case when n > 3 then ' y ' || (n - 3) || ' más' else '' end);
+  end if;
+
+  select count(*) into n from public.ml_pend() where etapa = 'listo';
+  if n > 0 then estado := estado || (n || case when n = 1 then ' listo para entregar' else ' listos para entregar' end); end if;
+  select count(*) into n from public.ml_pend() where etapa = 'haciendo';
+  if n > 0 then estado := estado || (n || ' en proceso'); end if;
+  select count(*) into n from public.ml_pend() where etapa = 'anotado';
+  if n > 0 then estado := estado || (n || ' por hacer'); end if;
+  if cardinality(estado) > 0 then partes := partes || array_to_string(estado, ' · '); end if;
+
   n := (r->>'interesadas')::int;
   if n > 0 then partes := partes || (n || case when n = 1 then ' interesada sin responder' else ' interesadas sin responder' end); end if;
   if cardinality(partes) = 0 then return jsonb_build_object('enviar', false, 'motivo', 'nada pendiente hoy'); end if;
-  if (r->>'deuda')::numeric > 0 then partes := partes || ('te deben ' || public.ml_dinero((r->>'deuda')::numeric)); end if;
-  return jsonb_build_object('enviar', true, 'texto', array_to_string(partes, ' · '), 'resumen', r);
+  if (r->>'deuda')::numeric > 0 then partes := partes || ('Te deben ' || public.ml_dinero((r->>'deuda')::numeric)); end if;
+  return jsonb_build_object('enviar', true, 'titulo', 'Tu día en Miss Lacitoss', 'texto', array_to_string(partes, E'
+'), 'resumen', r);
 end $f$;
 
 revoke all on function public.ml_resumen() from public, anon, authenticated;
 revoke all on function public.ml_push_reclamar() from public, anon, authenticated;
+revoke all on function public.ml_pend() from public, anon, authenticated;
+grant execute on function public.ml_pend() to service_role;
 grant execute on function public.ml_resumen() to service_role;
 grant execute on function public.ml_push_reclamar() to service_role;
 
 -- =====================================================================
--- Tarea diaria: 11:00 UTC = 7:00 am en Venezuela. Ejecutar SOLO esta parte
+-- Tarea diaria: 13:00 UTC = 9:00 am en Venezuela. Ejecutar SOLO esta parte
 -- cuando la función "avisos" esté desplegada y un aviso de prueba haya llegado.
 -- =====================================================================
 -- select cron.unschedule(jobid) from cron.job where jobname = 'ml-avisos-diarios';
--- select cron.schedule('ml-avisos-diarios', '0 11 * * *', $c$
+-- select cron.schedule('ml-avisos-diarios', '0 13 * * *', $c$
 --   select net.http_post(
 --     url := 'https://iblrgjsybhphrkcxwdmw.supabase.co/functions/v1/avisos',
 --     headers := '{"Content-Type": "application/json"}'::jsonb,
 --     body := '{"modo": "diario"}'::jsonb)
 -- $c$);
+
+-- Tiempo real: la app se entera al instante cuando otro teléfono cambia un pedido (respeta las reglas de acceso).
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'registros') then
+    alter publication supabase_realtime add table public.registros;
+  end if;
+end $$;

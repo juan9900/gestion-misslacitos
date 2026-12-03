@@ -354,6 +354,29 @@ nav button{position:relative}
 .respaldo:last-child{border-bottom:0}
 .respaldo span{flex:1;min-width:0}
 
+/* ---------- cómo van los pedidos ---------- */
+.barra-av{display:flex;height:12px;border-radius:8px;overflow:hidden;background:var(--hondo);margin:4px 0 12px}
+.barra-av i{display:block;height:100%;min-width:0}
+.cuentas-av{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cuentas-av button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:8px 2px;color:var(--muted);font:inherit;font-size:12px;font-weight:800;line-height:1.2;text-align:center}
+.cuentas-av b{display:block;font-family:var(--fd);font-size:24px;color:var(--t,var(--ink))}
+.av-sec{margin:20px 0 6px}
+.av-sec h3{display:flex;align-items:center;gap:8px;margin:0 2px 6px;font-size:19px}
+.av-sec h3 i{width:12px;height:12px;border-radius:50%;background:var(--t);flex:none}
+.av-sec h3 small{font-family:var(--fb);font-size:13px;font-weight:700;color:var(--muted)}
+.av-row{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 10px;margin:6px 0}
+.av-row .ent-row{background:transparent;border:0;margin:0;padding:2px;width:100%}
+.av-pie{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.av-pie:empty{display:none}
+.av-pie .tag{font-size:12px}
+.av-pie .mini{flex:none;margin:0 0 0 auto}
+.av-vacio{color:var(--muted);font-size:14px;font-weight:600;padding:4px 2px;border-bottom:1px dashed var(--line)}
+.vivo{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--muted);margin:2px 2px 12px}
+.vivo i{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+.vivo.on i{background:var(--menta);box-shadow:0 0 0 4px color-mix(in srgb,var(--menta) 25%,transparent);animation:latido 2s ease-in-out infinite}
+@keyframes latido{50%{box-shadow:0 0 0 1px color-mix(in srgb,var(--menta) 25%,transparent)}}
+@media (prefers-reduced-motion:reduce){.vivo.on i{animation:none}}
+
 /* ---------- calendario de entregas ---------- */
 .dia{margin:18px 0 6px}
 .dia h3{display:flex;align-items:baseline;gap:8px;margin:0 2px 6px;font-size:19px}
@@ -881,7 +904,7 @@ async function avisosEstado(){
  return(await suscripcion())?'activo':'apagado'}
 async function avisosHtml(){const el=$('#avisos-box');if(!el||!enNube())return;const e=await avisosEstado();
  const t={
-  activo:`<p class="sm" style="margin:0"><b style="color:var(--menta)">Activados en este teléfono.</b> Cada mañana a las 7 te llega un resumen: entregas del día, atrasados, interesadas sin responder y cuánto te deben.</p>
+  activo:`<p class="sm" style="margin:0"><b style="color:var(--menta)">Activados en este teléfono.</b> Cada mañana a las 9 te llega un resumen: qué pedidos entregar hoy, los atrasados y cómo van los demás. Al tocarlo se abre «Cómo van».</p>
    <div class="acts"><button class="mini" data-a="avisosProbar">${ic('check','s')}Probar</button><button class="mini" data-a="avisosApagar">Desactivar</button></div>`,
   apagado:`<p class="sm" style="margin:0">Recibe cada mañana un resumen del día en este teléfono, aunque la app esté cerrada.</p>
    <button class="btn caramelo c-limon" data-a="avisosActivar" style="margin-bottom:0">${ic('alerta')}Activar avisos</button>`,
@@ -971,6 +994,7 @@ function pInicio(){
   <button class="tile caramelo c-lila" data-a="mov" data-id="inv"><span class="ico">${ic('brote','l')}</span><b>Invertí en el negocio</b></button>
  </div>
  ${recHtml()}
+ ${(()=>{const{g}=avanceDatos();return g.anotado.length+g.haciendo.length+g.listo.length?`${titulo('Cómo van tus pedidos')}<div class="card" style="padding-bottom:6px">${barraAv(g)}${cuentasAv(g)}<button class="link" data-a="verAvance">Ver cómo va cada pedido ${ic('der')}</button></div>`:''})()}
  ${comprasHtml()}
  <div class="card hero" style="margin-top:22px">
   <div class="et">Me quedó en ${MESES[n.getMonth()]}</div>
@@ -1023,6 +1047,35 @@ function calHtml(){
    return`<div class="dia ${d==h?'hoy':''}"><h3 class="d" style="text-transform:none">${t.charAt(0).toUpperCase()+t.slice(1)} <small>${d==h||diasHasta(d)==1?diaLargo(d):''}${l.length?' · '+plural(l.length,'entrega','entregas'):''}</small></h3>
     ${l.length?l.map(fila).join(''):'<div class="libre">Sin entregas</div>'}</div>`}).join('')}
   ${sinFecha.length?`<div class="dia"><h3 class="d">Sin fecha de entrega <small>${plural(sinFecha.length,'pedido','pedidos')}</small></h3>${sinFecha.map(fila).join('')}</div>`:''}`}
+/* ---------- CÓMO VAN LOS PEDIDOS (se actualiza solo cuando otro teléfono cambia algo) ---------- */
+const AV=[['anotado','Por hacer','durazno'],['haciendo','En proceso','cielo'],['listo','Listos','menta'],['entregado','Entregados','lila']];
+function avanceDatos(){const h=hoy(),hace7=isoDe(new Date(Date.now()-7*864e5));
+ const g={anotado:[],haciendo:[],listo:[],entregado:[]};
+ D.pedidos.forEach(p=>{if(!p.entregado)g[etapaDe(p)].push(p);else if(p.entregadoEl&&p.entregadoEl>=hace7)g.entregado.push(p)});
+ ['anotado','haciendo','listo'].forEach(k=>g[k].sort((a,b)=>(a.entrega||'9').localeCompare(b.entrega||'9')));
+ g.entregado.sort((a,b)=>b.entregadoEl.localeCompare(a.entregadoEl));
+ const pend=D.pedidos.filter(p=>!p.entregado);
+ return{g,hoyL:pend.filter(p=>p.entrega==h),tarde:pend.filter(p=>p.entrega&&p.entrega<h).sort((a,b)=>a.entrega.localeCompare(b.entrega))}}
+function barraAv(g){const t=AV.reduce((a,[k])=>a+g[k].length,0);if(!t)return'';
+ return`<div class="barra-av" role="img" aria-label="${AV.map(([k,n])=>n+': '+g[k].length).join(', ')}">${AV.map(([k,,c])=>g[k].length?`<i style="width:${g[k].length/t*100}%;background:var(--${c})"></i>`:'').join('')}</div>`}
+const cuentasAv=g=>`<div class="cuentas-av">${AV.map(([k,n,c])=>`<button type="button" class="t-${c}" data-a="avIr" data-id="${k}"><b>${g[k].length}</b>${n}</button>`).join('')}</div>`;
+const vivoHtml=()=>enNube()?`<div class="vivo ${RT?'on':''}"><i></i>${RT?'En vivo: si alguien cambia un pedido, se ve aquí al instante':'Se actualiza solo cada minuto'}</div>`:'';
+function avFila(p,btn){const db=debe(p),its=p.items.map(i=>i.cant+' '+i.nombre).join(', ');
+ return`<div class="av-row"><button class="ent-row" data-a="verPedido" data-id="${p.id}"><span class="tx"><b>${esc(nomCli(p))}</b><span class="sm">${esc(its)}</span></span></button>
+  <div class="av-pie">${p.entregado?`<span class="tag t-lila">${ic('check','s')}Entregado el ${fe(p.entregadoEl).slice(0,5)}</span>`:p.entrega?entregaTag(p.entrega):''}${db>0?`<span class="tag t-coral">Debe ${fmt(db)}</span>`:''}${btn||''}</div></div>`}
+const avBtn=p=>{const e=etapaDe(p);
+ return e=='anotado'?`<button class="mini" data-a="etapa" data-id="${p.id}" data-e="haciendo">${ic('tijera','s')}Empezar</button>`
+  :e=='haciendo'?`<button class="mini caramelo c-menta" data-a="etapa" data-id="${p.id}" data-e="listo">${ic('check','s')}Listo</button>`
+  :e=='listo'?`<button class="mini caramelo c-lila" data-a="recEntregar" data-id="${p.id}">${ic('entregar','s')}Entregué</button>`:''};
+function avanceHtml(){const{g,hoyL,tarde}=avanceDatos();
+ const hoyTxt=hoyL.length||tarde.length?`${tarde.length?`<div class="sm" style="margin:2px 2px 0;color:var(--coral);font-weight:800">Atrasados</div>${tarde.map(p=>avFila(p,avBtn(p))).join('')}`:''}${hoyL.length?`<div class="sm" style="margin:8px 2px 0;font-weight:800">Para entregar hoy</div>${hoyL.map(p=>avFila(p,avBtn(p))).join('')}`:''}`
+  :'<div class="av-vacio">Hoy no tienes entregas ni nada atrasado.</div>';
+ const sec=([k,n,c],sub)=>`<div class="av-sec t-${c}" id="av-${k}"><h3 class="d"><i></i>${n} <small>${g[k].length?plural(g[k].length,'pedido','pedidos'):''}${sub?' · '+sub:''}</small></h3>
+  ${g[k].length?g[k].map(p=>avFila(p,avBtn(p))).join(''):`<div class="av-vacio">${k=='entregado'?'Nada entregado en los últimos 7 días':'Ninguno'}</div>`}</div>`;
+ return`${vivoHtml()}${barraAv(g)}${cuentasAv(g)}
+ <div class="av-sec t-rosa" id="av-hoy"><h3 class="d"><i></i>Tu día <small>${diaLargo(hoy())}</small></h3>${hoyTxt}</div>
+ ${sec(AV[0],'toca Empezar cuando lo comiences')}${sec(AV[1])}${sec(AV[2],'listos para entregar')}${sec(AV[3],'últimos 7 días')}`}
+function irHoy(){if(!$('#ov').hidden)cerrar();VISTA_P='avance';FILTRO='pend';BUSCA_P='';irA('pedidos')}
 function pPedidos(){
  const q=norm(BUSCA_P.trim());
  const base=D.pedidos.filter(p=>!q||norm(nomCli(p)).includes(q)||p.items.some(i=>norm(i.nombre).includes(q))||norm(p.detalle).includes(q));
@@ -1030,7 +1083,8 @@ function pPedidos(){
  let lista=grupos[FILTRO];
  lista=FILTRO=='pend'?lista.slice().sort((a,b)=>(a.entrega||'9').localeCompare(b.entrega||'9')):lista.slice().sort((a,b)=>(b.fecha+b.id).localeCompare(a.fecha+a.id));
  const ch=(k,t)=>`<button class="chip ${FILTRO==k?'on':''}" data-a="filtro" data-id="${k}">${t} <small>${grupos[k].length}</small></button>`;
- const seg=`<div class="seg"><button class="${VISTA_P=='lista'?'on':''}" data-a="vistaP" data-id="lista">Lista</button><button class="${VISTA_P=='cal'?'on':''}" data-a="vistaP" data-id="cal">Calendario</button></div>`;
+ const seg=`<div class="seg"><button class="${VISTA_P=='lista'?'on':''}" data-a="vistaP" data-id="lista">Lista</button><button class="${VISTA_P=='avance'?'on':''}" data-a="vistaP" data-id="avance">Cómo van</button><button class="${VISTA_P=='cal'?'on':''}" data-a="vistaP" data-id="cal">Calendario</button></div>`;
+ if(VISTA_P=='avance'){$('#pg-pedidos').innerHTML=`<button class="btn caramelo c-rosa" data-a="nuevoPedido">${ic('mas')}Anotar pedido o venta</button>${seg}${avanceHtml()}`;return}
  if(VISTA_P=='cal'){$('#pg-pedidos').innerHTML=`<button class="btn caramelo c-rosa" data-a="nuevoPedido">${ic('mas')}Anotar pedido o venta</button>${seg}${calHtml()}`;return}
  $('#pg-pedidos').innerHTML=`
  <button class="btn caramelo c-rosa" data-a="nuevoPedido">${ic('mas')}Anotar pedido o venta</button>
@@ -1519,6 +1573,7 @@ const NUBE_ON=!!(CFG.supabaseUrl&&CFG.supabaseKey);
 const LIB_SUPA='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 const LIB_PDF=['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'];
 const NKEY=KEY+'_nube',COLS=['productos','clientas','pedidos','movs','compras','interesadas'];
+let CANAL=null,RT=false,tRT;
 let sb=null,SES=null,N={uid:'',desde:'',ultimo:{},pend:{},mal:{},salio:false},NE={error:'',subiendo:false};
 const enNube=()=>NUBE_ON&&!!SES&&N.uid===SES.user.id;
 const enlazado=()=>NUBE_ON&&!!N.uid;   /* este teléfono ya comparte datos con la nube */
@@ -1647,7 +1702,7 @@ $('#login-f').addEventListener('submit',async e=>{e.preventDefault();
 async function iniciarCliente(){
  await cargarScript(LIB_SUPA);
  sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'ml-sesion'}});
- sb.auth.onAuthStateChange((ev,s)=>{if(s)SES=s;if(ev=='PASSWORD_RECOVERY'){SES=s;setTimeout(mostrarNueva,0)}if(ev=='SIGNED_OUT'){SES=null;N.salio=true;nubeEscribir();estadoNube();pintar();mostrarLogin()}});
+ sb.auth.onAuthStateChange((ev,s)=>{if(s)SES=s;if(ev=='PASSWORD_RECOVERY'){SES=s;setTimeout(mostrarNueva,0)}if(ev=='SIGNED_OUT'){callar();SES=null;N.salio=true;nubeEscribir();estadoNube();pintar();mostrarLogin()}});
 }
 let arrancando=false;
 async function arrancarNube(){
@@ -1669,12 +1724,17 @@ async function arrancarNube2(){
   return mostrarLogin()}
  await conectado();
 }
+/* tiempo real: la nube avisa cuando otro teléfono cambia algo y se trae al momento */
+function escuchar(){if(CANAL||!sb||typeof sb.channel!='function'||!enNube())return;
+ try{CANAL=sb.channel('ml-registros').on('postgres_changes',{event:'*',schema:'public',table:'registros'},()=>{clearTimeout(tRT);tRT=setTimeout(()=>bajar(),400)})
+  .subscribe(st=>{const v=st=='SUBSCRIBED';if(v!==RT){RT=v;if(TAB=='pedidos'&&VISTA_P=='avance'&&$('#ov').hidden)pintar()}})}catch(e){CANAL=null}}
+function callar(){if(CANAL&&sb){try{sb.removeChannel(CANAL)}catch(e){}}CANAL=null;RT=false}
 async function conectado(){
  ocultarLogin();
  if(N.uid!==SES.user.id){await primeraVez();return}
  /* lo que la nube rechazó antes se vuelve a intentar una vez al abrir */
  for(const k in N.mal)if(!(k in N.pend))N.pend[k]=N.mal[k];N.mal={};
- estadoNube();marcarCambios();await subir();await bajar();pintar();
+ estadoNube();marcarCambios();await subir();await bajar();pintar();escuchar();
 }
 async function primeraVez(){
  const local=D.pedidos.length+D.clientas.length+D.productos.length+D.movs.length;
@@ -1699,7 +1759,7 @@ function nubeInfo(){
 }
 addEventListener('online',()=>{if(NUBE_ON&&!SES&&$('#login').hidden)arrancarNube();else{subir();bajar()}});
 addEventListener('offline',estadoNube);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){subir();bajar()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){subir();bajar();if(CANAL&&!RT)callar();escuchar()}});
 setInterval(()=>{if(document.visibilityState!='visible')return;if(NUBE_ON&&!SES&&N.uid&&$('#login').hidden&&navigator.onLine)arrancarNube();else{subir();bajar()}},60000);
 
 /* =========================================================
@@ -1834,7 +1894,7 @@ const A={
  editPedido:id=>formPedido(ped(id)),
  cobrar:id=>cobrar(id),
  waPedido:id=>waPedido(id),
- entregar:id=>{const p=ped(id);p.entregado=!p.entregado;guardar();
+ entregar:id=>{const p=ped(id);p.entregado=!p.entregado;if(p.entregado)p.entregadoEl=hoy();else delete p.entregadoEl;guardar();
   aviso(p.entregado?(debe(p)>0?'Entregado. Ojo: todavía debe '+fmt(debe(p)):'¡Entregado!'):'Marcado como por entregar')},
  borrarPedido:id=>{const p=ped(id),pagos=D.movs.filter(m=>m.pedidoId==id);
   preguntar(`Vas a borrar el pedido de <b>${esc(nomCli(p))}</b> (${fmt(p.total)}).${pagos.length?`<br><br>También se borran los ${plural(pagos.length,'pago','pagos')} que anotaste de este pedido.`:''}<br><br>Los productos vuelven al inventario.`,'Sí, borrar',()=>{
@@ -1876,6 +1936,8 @@ const A={
  reciboEnviar:()=>reciboEnviar(),
  reciboGuardar:()=>{if(RECIBO)descargar(RECIBO.blob,RECIBO.nombre)},
  vistaP:v=>{VISTA_P=v;SEM=0;pintar();window.scrollTo(0,0)},
+ verAvance:()=>irHoy(),
+ avIr:k=>{const el=$('#av-'+k);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});else irHoy()},
  sem:d=>{SEM+=+d;pintar()},
  fotoAdd:id=>fotoAdd(id),
  avisosActivar:()=>avisosActivar(),
@@ -1937,7 +1999,13 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='cp-in'){e.preventDefault();A.compraAdd()}});
 
 /* ---------- arranque ---------- */
-cargar();irA('inicio');arrancarNube();
+cargar();
+/* al tocar el aviso de la mañana se abre "Cómo van" (./?ir=hoy) */
+const IR0=new URLSearchParams(location.search).get('ir');
+if(IR0=='hoy'){VISTA_P='avance';irA('pedidos')}else irA('inicio');
+if(IR0)try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.ir=='hoy')irHoy()});
+arrancarNube();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>

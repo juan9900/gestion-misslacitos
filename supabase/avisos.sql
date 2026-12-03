@@ -128,8 +128,7 @@ begin
   if n > 0 then partes := partes || (n || case when n = 1 then ' interesada sin responder' else ' interesadas sin responder' end); end if;
   if cardinality(partes) = 0 then return jsonb_build_object('enviar', false, 'motivo', 'nada pendiente hoy'); end if;
   if (r->>'deuda')::numeric > 0 then partes := partes || ('Te deben ' || public.ml_dinero((r->>'deuda')::numeric)); end if;
-  return jsonb_build_object('enviar', true, 'titulo', 'Tu día en Miss Lacitoss', 'texto', array_to_string(partes, E'
-'), 'resumen', r);
+  return jsonb_build_object('enviar', true, 'titulo', 'Tu día en Miss Lacitoss', 'texto', array_to_string(partes, chr(10)), 'resumen', r);
 end $f$;
 
 revoke all on function public.ml_resumen() from public, anon, authenticated;

@@ -92,10 +92,11 @@ $f$;
 -- qué entregar hoy (con nombres), los atrasados, cómo van los demás y lo que falta cobrar.
 create or replace function public.ml_push_reclamar() returns jsonb
 language plpgsql security definer set search_path = public as $f$
--- Aviso corto: el título dice lo urgente y el cuerpo cabe en 3 líneas.
---   Hoy: 1 entrega · 10 atrasados
---   Entregar: Hermano (Toallas bordadas)
---   Atrasados: Yusnary, Fany y 8 más
+-- Aviso corto y amable. En iPhone el sistema agrega siempre «from Miss Lacitoss» bajo el título
+-- (no se puede quitar), así que el título es un saludo y lo importante va en 3 líneas:
+--   Buenos días
+--   Para entregar hoy: Hermano (Toallas bordadas)
+--   10 atrasados: Moraima, Raisil y 8 más
 --   16 por hacer · Te deben $152
 declare
   ahora timestamp := now() at time zone 'America/Caracas';
@@ -115,12 +116,12 @@ begin
   if nh > 0 then
     select string_agg(quien || ' (' || regexp_replace(que, '^1 ', '') || ')', ', ') into l
       from (select quien, que from public.ml_pend() where entrega = h order by quien limit 2) s;
-    lineas := lineas || ('Entregar: ' || l || case when nh > 2 then ' y ' || (nh - 2) || ' más' else '' end);
+    lineas := lineas || ('Para entregar hoy: ' || l || case when nh > 2 then ' y ' || (nh - 2) || ' más' else '' end);
   end if;
   if na > 0 then
     select string_agg(quien, ', ') into l
       from (select quien from public.ml_pend() where entrega < h order by entrega desc limit 2) s;
-    lineas := lineas || ('Atrasados: ' || l || case when na > 2 then ' y ' || (na - 2) || ' más' else '' end);
+    lineas := lineas || (na || case when na = 1 then ' atrasado: ' else ' atrasados: ' end || l || case when na > 2 then ' y ' || (na - 2) || ' más' else '' end);
   end if;
 
   -- última línea: cómo va lo demás, en una sola línea
@@ -137,11 +138,8 @@ begin
   if cardinality(estado) > 0 then lineas := lineas || array_to_string(estado, ' · '); end if;
 
   if cardinality(lineas) = 0 then return jsonb_build_object('enviar', false, 'motivo', 'nada pendiente hoy'); end if;
-  titulo := case
-    when nh > 0 or na > 0 then 'Hoy: ' || array_to_string(array_remove(array[
-      case when nh > 0 then nh || case when nh = 1 then ' entrega' else ' entregas' end end,
-      case when na > 0 then na || case when na = 1 then ' atrasado' else ' atrasados' end end], null), ' · ')
-    else 'Hoy no tienes entregas' end;
+  if nh = 0 and na = 0 then lineas := 'Hoy no tienes entregas.'::text || lineas; end if;
+  titulo := 'Buenos días';
   return jsonb_build_object('enviar', true, 'titulo', titulo, 'texto', array_to_string(lineas, chr(10)), 'resumen', r);
 end $f$;
 

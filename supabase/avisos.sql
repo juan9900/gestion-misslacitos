@@ -92,10 +92,16 @@ $f$;
 -- qué entregar hoy (con nombres), los atrasados, cómo van los demás y lo que falta cobrar.
 create or replace function public.ml_push_reclamar() returns jsonb
 language plpgsql security definer set search_path = public as $f$
+-- Aviso corto: el título dice lo urgente y el cuerpo cabe en 3 líneas.
+--   Hoy: 1 entrega · 10 atrasados
+--   Entregar: Hermano (Toallas bordadas)
+--   Atrasados: Yusnary, Fany y 8 más
+--   16 por hacer · Te deben $152
 declare
   ahora timestamp := now() at time zone 'America/Caracas';
   h text := (ahora::date)::text;
-  r jsonb; partes text[] := '{}'; estado text[] := '{}'; n int; l text;
+  r jsonb; titulo text; lineas text[] := '{}'; estado text[] := '{}';
+  nh int; na int; n int; l text; deuda numeric;
 begin
   if extract(hour from ahora) < 9 then return jsonb_build_object('enviar', false, 'motivo', 'antes de las 9'); end if;
   update public.push_config set ultimo_envio = ahora::date
@@ -103,32 +109,40 @@ begin
   if not found then return jsonb_build_object('enviar', false, 'motivo', 'ya se envió hoy o faltan claves'); end if;
   r := public.ml_resumen();
 
-  select count(*) into n from public.ml_pend() where entrega = h;
-  if n > 0 then
-    select string_agg(quien || ' (' || que || ')', ', ') into l
-      from (select quien, que from public.ml_pend() where entrega = h order by quien limit 3) s;
-    partes := partes || ('Entregar hoy: ' || l || case when n > 3 then ' y ' || (n - 3) || ' más' else '' end);
+  select count(*) into nh from public.ml_pend() where entrega = h;
+  select count(*) into na from public.ml_pend() where entrega < h;
+
+  if nh > 0 then
+    select string_agg(quien || ' (' || regexp_replace(que, '^1 ', '') || ')', ', ') into l
+      from (select quien, que from public.ml_pend() where entrega = h order by quien limit 2) s;
+    lineas := lineas || ('Entregar: ' || l || case when nh > 2 then ' y ' || (nh - 2) || ' más' else '' end);
   end if;
-  select count(*) into n from public.ml_pend() where entrega < h;
-  if n > 0 then
+  if na > 0 then
     select string_agg(quien, ', ') into l
-      from (select quien from public.ml_pend() where entrega < h order by entrega limit 3) s;
-    partes := partes || ('Atrasados: ' || l || case when n > 3 then ' y ' || (n - 3) || ' más' else '' end);
+      from (select quien from public.ml_pend() where entrega < h order by entrega desc limit 2) s;
+    lineas := lineas || ('Atrasados: ' || l || case when na > 2 then ' y ' || (na - 2) || ' más' else '' end);
   end if;
 
+  -- última línea: cómo va lo demás, en una sola línea
   select count(*) into n from public.ml_pend() where etapa = 'listo';
-  if n > 0 then estado := estado || (n || case when n = 1 then ' listo para entregar' else ' listos para entregar' end); end if;
+  if n > 0 then estado := estado || (n || case when n = 1 then ' listo' else ' listos' end); end if;
   select count(*) into n from public.ml_pend() where etapa = 'haciendo';
   if n > 0 then estado := estado || (n || ' en proceso'); end if;
   select count(*) into n from public.ml_pend() where etapa = 'anotado';
   if n > 0 then estado := estado || (n || ' por hacer'); end if;
-  if cardinality(estado) > 0 then partes := partes || array_to_string(estado, ' · '); end if;
-
   n := (r->>'interesadas')::int;
-  if n > 0 then partes := partes || (n || case when n = 1 then ' interesada sin responder' else ' interesadas sin responder' end); end if;
-  if cardinality(partes) = 0 then return jsonb_build_object('enviar', false, 'motivo', 'nada pendiente hoy'); end if;
-  if (r->>'deuda')::numeric > 0 then partes := partes || ('Te deben ' || public.ml_dinero((r->>'deuda')::numeric)); end if;
-  return jsonb_build_object('enviar', true, 'titulo', 'Tu día en Miss Lacitoss', 'texto', array_to_string(partes, chr(10)), 'resumen', r);
+  if n > 0 then estado := estado || (n || case when n = 1 then ' interesada' else ' interesadas' end); end if;
+  deuda := (r->>'deuda')::numeric;
+  if deuda > 0 then estado := estado || ('Te deben $' || replace(to_char(round(deuda / 100.0), 'FM999,999,990'), ',', '.')); end if;
+  if cardinality(estado) > 0 then lineas := lineas || array_to_string(estado, ' · '); end if;
+
+  if cardinality(lineas) = 0 then return jsonb_build_object('enviar', false, 'motivo', 'nada pendiente hoy'); end if;
+  titulo := case
+    when nh > 0 or na > 0 then 'Hoy: ' || array_to_string(array_remove(array[
+      case when nh > 0 then nh || case when nh = 1 then ' entrega' else ' entregas' end end,
+      case when na > 0 then na || case when na = 1 then ' atrasado' else ' atrasados' end end], null), ' · ')
+    else 'Hoy no tienes entregas' end;
+  return jsonb_build_object('enviar', true, 'titulo', titulo, 'texto', array_to_string(lineas, chr(10)), 'resumen', r);
 end $f$;
 
 revoke all on function public.ml_resumen() from public, anon, authenticated;

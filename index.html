@@ -355,11 +355,26 @@ nav button{position:relative}
 .respaldo span{flex:1;min-width:0}
 
 /* ---------- cómo van los pedidos ---------- */
-.barra-av{display:flex;height:12px;border-radius:8px;overflow:hidden;background:var(--hondo);margin:4px 0 12px}
+.barra-av{display:flex;height:8px;border-radius:8px;overflow:hidden;background:var(--hondo);margin:10px 0 0}
 .barra-av i{display:block;height:100%;min-width:0}
 .cuentas-av{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.cuentas-av button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:8px 2px;color:var(--muted);font:inherit;font-size:12px;font-weight:800;line-height:1.2;text-align:center}
-.cuentas-av b{display:block;font-family:var(--fd);font-size:24px;color:var(--t,var(--ink))}
+.cuentas-av button{border:2px solid var(--line);background:var(--card);border-radius:16px;padding:10px 2px 9px;min-height:74px;color:var(--muted);font:inherit;font-size:12px;font-weight:800;line-height:1.2;text-align:center;transition:background .2s,color .2s,transform .15s}
+.cuentas-av b{display:block;font-family:var(--fd);font-size:28px;line-height:1.1;color:var(--t,var(--ink))}
+.cuentas-av button.on{background:var(--t);border-color:var(--t);color:var(--tinta)}
+.cuentas-av button.on b{color:var(--tinta)}
+.cuentas-av button:active{transform:scale(.96)}
+.cuentas-av button.salto{animation:salto .7s ease}
+@keyframes salto{30%{transform:scale(1.12);border-color:var(--t)}}
+.av-hoy{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:6px;border:2px solid var(--line);background:var(--card);border-radius:16px;padding:10px 14px;min-height:56px;color:var(--ink);font:inherit;font-weight:800;font-size:15px;text-align:left}
+.av-hoy .i{flex:none;color:var(--rosa)}
+.av-hoy span{flex:1;min-width:0}
+.av-hoy small{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.av-hoy.alerta small{color:var(--coral)}
+.av-hoy.on{background:var(--rosa);border-color:var(--rosa);color:var(--tinta)}
+.av-hoy.on .i,.av-hoy.on small{color:var(--tinta)}
+.av-lista{animation:entra .22s ease}
+@keyframes entra{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.av-lista,.cuentas-av button.salto{animation:none}}
 .av-sec{margin:20px 0 6px}
 .av-sec h3{display:flex;align-items:center;gap:8px;margin:0 2px 6px;font-size:19px}
 .av-sec h3 i{width:12px;height:12px;border-radius:50%;background:var(--t);flex:none}
@@ -994,7 +1009,7 @@ function pInicio(){
   <button class="tile caramelo c-lila" data-a="mov" data-id="inv"><span class="ico">${ic('brote','l')}</span><b>Invertí en el negocio</b></button>
  </div>
  ${recHtml()}
- ${(()=>{const{g}=avanceDatos();return g.anotado.length+g.haciendo.length+g.listo.length?`${titulo('Cómo van tus pedidos')}<div class="card" style="padding-bottom:6px">${barraAv(g)}${cuentasAv(g)}<button class="link" data-a="verAvance">Ver cómo va cada pedido ${ic('der')}</button></div>`:''})()}
+ ${(()=>{const{g}=avanceDatos();return g.anotado.length+g.haciendo.length+g.listo.length?`${titulo('Cómo van tus pedidos')}<div class="card" style="padding-bottom:6px">${cuentasAv(g,'')}<button class="link" data-a="verAvance">Ver cómo va cada pedido ${ic('der')}</button></div>`:''})()}
  ${comprasHtml()}
  <div class="card hero" style="margin-top:22px">
   <div class="et">Me quedó en ${MESES[n.getMonth()]}</div>
@@ -1058,7 +1073,8 @@ function avanceDatos(){const h=hoy(),hace7=isoDe(new Date(Date.now()-7*864e5));
  return{g,hoyL:pend.filter(p=>p.entrega==h),tarde:pend.filter(p=>p.entrega&&p.entrega<h).sort((a,b)=>a.entrega.localeCompare(b.entrega))}}
 function barraAv(g){const t=AV.reduce((a,[k])=>a+g[k].length,0);if(!t)return'';
  return`<div class="barra-av" role="img" aria-label="${AV.map(([k,n])=>n+': '+g[k].length).join(', ')}">${AV.map(([k,,c])=>g[k].length?`<i style="width:${g[k].length/t*100}%;background:var(--${c})"></i>`:'').join('')}</div>`}
-const cuentasAv=g=>`<div class="cuentas-av">${AV.map(([k,n,c])=>`<button type="button" class="t-${c}" data-a="avIr" data-id="${k}"><b>${g[k].length}</b>${n}</button>`).join('')}</div>`;
+let AV_SEL='',AV_SALTO='';
+const cuentasAv=(g,sel)=>`<div class="cuentas-av">${AV.map(([k,n,c])=>`<button type="button" class="t-${c} ${sel==k?'on':''} ${AV_SALTO==k?'salto':''}" data-a="avIr" data-id="${k}" aria-pressed="${sel==k}"><b>${g[k].length}</b>${n}</button>`).join('')}</div>`;
 const vivoHtml=()=>enNube()?`<div class="vivo ${RT?'on':''}"><i></i>${RT?'En vivo: si alguien cambia un pedido, se ve aquí al instante':'Se actualiza solo cada minuto'}</div>`:'';
 function avFila(p,btn){const db=debe(p),its=p.items.map(i=>i.cant+' '+i.nombre).join(', ');
  return`<div class="av-row"><button class="ent-row" data-a="verPedido" data-id="${p.id}"><span class="tx"><b>${esc(nomCli(p))}</b><span class="sm">${esc(its)}</span></span></button>
@@ -1067,15 +1083,25 @@ const avBtn=p=>{const e=etapaDe(p);
  return e=='anotado'?`<button class="mini" data-a="etapa" data-id="${p.id}" data-e="haciendo">${ic('tijera','s')}Empezar</button>`
   :e=='haciendo'?`<button class="mini caramelo c-menta" data-a="etapa" data-id="${p.id}" data-e="listo">${ic('check','s')}Listo</button>`
   :e=='listo'?`<button class="mini caramelo c-lila" data-a="recEntregar" data-id="${p.id}">${ic('entregar','s')}Entregué</button>`:''};
-function avanceHtml(){const{g,hoyL,tarde}=avanceDatos();
- const hoyTxt=hoyL.length||tarde.length?`${tarde.length?`<div class="sm" style="margin:2px 2px 0;color:var(--coral);font-weight:800">Atrasados</div>${tarde.map(p=>avFila(p,avBtn(p))).join('')}`:''}${hoyL.length?`<div class="sm" style="margin:8px 2px 0;font-weight:800">Para entregar hoy</div>${hoyL.map(p=>avFila(p,avBtn(p))).join('')}`:''}`
-  :'<div class="av-vacio">Hoy no tienes entregas ni nada atrasado.</div>';
- const sec=([k,n,c],sub)=>`<div class="av-sec t-${c}" id="av-${k}"><h3 class="d"><i></i>${n} <small>${g[k].length?plural(g[k].length,'pedido','pedidos'):''}${sub?' · '+sub:''}</small></h3>
-  ${g[k].length?g[k].map(p=>avFila(p,avBtn(p))).join(''):`<div class="av-vacio">${k=='entregado'?'Nada entregado en los últimos 7 días':'Ninguno'}</div>`}</div>`;
- return`${vivoHtml()}${barraAv(g)}${cuentasAv(g)}
- <div class="av-sec t-rosa" id="av-hoy"><h3 class="d"><i></i>Tu día <small>${diaLargo(hoy())}</small></h3>${hoyTxt}</div>
- ${sec(AV[0],'toca Empezar cuando lo comiences')}${sec(AV[1])}${sec(AV[2],'listos para entregar')}${sec(AV[3],'últimos 7 días')}`}
-function irHoy(){if(!$('#ov').hidden)cerrar();VISTA_P='avance';FILTRO='pend';BUSCA_P='';irA('pedidos')}
+/* Una sola lista a la vez: se toca un botón (Hoy, Por hacer, En proceso, Listos, Entregados) y se ve solo eso */
+function avanceHtml(){const{g,hoyL,tarde}=avanceDatos(),nHoy=hoyL.length+tarde.length;
+ if(!AV_SEL)AV_SEL=nHoy?'hoy':(AV.find(([k])=>k!='entregado'&&g[k].length)||['hoy'])[0];
+ const filas=L=>L.map(p=>avFila(p,avBtn(p))).join('');
+ const vacio=t=>`<div class="av-vacio">${t}</div>`;
+ const A_=AV.find(x=>x[0]==AV_SEL);
+ const AYUDA={anotado:'Toca «Empezar» cuando comiences a hacerlo.',haciendo:'Toca «Listo» cuando lo termines.',listo:'Toca «Entregué» cuando se lo lleven.',entregado:'Lo entregado en los últimos 7 días.'};
+ const VACIO={anotado:'No hay pedidos por hacer.',haciendo:'No estás haciendo ninguno ahora.',listo:'No hay pedidos listos esperando.',entregado:'Nada entregado en los últimos 7 días.'};
+ const cuerpo=AV_SEL=='hoy'
+  ?`<div class="av-sec t-rosa" id="av-hoy"><h3 class="d"><i></i>Tu día <small>${diaLargo(hoy())}</small></h3>
+    ${nHoy?`${tarde.length?`<div class="sm" style="margin:2px 2px 0;color:var(--coral);font-weight:800">Atrasados</div>${filas(tarde)}`:''}${hoyL.length?`<div class="sm" style="margin:8px 2px 0;font-weight:800">Para entregar hoy</div>${filas(hoyL)}`:''}`:vacio('Hoy no tienes entregas ni nada atrasado.')}</div>`
+  :`<div class="av-sec t-${A_[2]}" id="av-${AV_SEL}"><h3 class="d"><i></i>${A_[1]} <small>${g[AV_SEL].length?plural(g[AV_SEL].length,'pedido','pedidos'):''}</small></h3>
+    <p class="sm" style="margin:0 2px 8px">${AYUDA[AV_SEL]}</p>${g[AV_SEL].length?filas(g[AV_SEL]):vacio(VACIO[AV_SEL])}</div>`;
+ const html=`${vivoHtml()}
+ <button type="button" class="av-hoy ${AV_SEL=='hoy'?'on':''} ${tarde.length?'alerta':''}" data-a="avIr" data-id="hoy" aria-pressed="${AV_SEL=='hoy'}">${ic('cal')}<span>Hoy<small>${nHoy?[hoyL.length?plural(hoyL.length,'entrega','entregas'):'',tarde.length?plural(tarde.length,'atrasado','atrasados'):''].filter(Boolean).join(' · '):'Sin entregas'}</small></span>${ic('der','s')}</button>
+ ${cuentasAv(g,AV_SEL)}${barraAv(g)}
+ <div class="av-lista">${cuerpo}</div>`;
+ AV_SALTO='';return html}
+function irHoy(k){if(!$('#ov').hidden)cerrar();AV_SEL=k===undefined?'hoy':k;VISTA_P='avance';FILTRO='pend';BUSCA_P='';irA('pedidos')}
 function pPedidos(){
  const q=norm(BUSCA_P.trim());
  const base=D.pedidos.filter(p=>!q||norm(nomCli(p)).includes(q)||p.items.some(i=>norm(i.nombre).includes(q))||norm(p.detalle).includes(q));
@@ -1894,7 +1920,7 @@ const A={
  editPedido:id=>formPedido(ped(id)),
  cobrar:id=>cobrar(id),
  waPedido:id=>waPedido(id),
- entregar:id=>{const p=ped(id);p.entregado=!p.entregado;if(p.entregado)p.entregadoEl=hoy();else delete p.entregadoEl;guardar();
+ entregar:id=>{const p=ped(id);p.entregado=!p.entregado;if(p.entregado){p.entregadoEl=hoy();if(TAB=='pedidos'&&VISTA_P=='avance')AV_SALTO='entregado'}else delete p.entregadoEl;guardar();
   aviso(p.entregado?(debe(p)>0?'Entregado. Ojo: todavía debe '+fmt(debe(p)):'¡Entregado!'):'Marcado como por entregar')},
  borrarPedido:id=>{const p=ped(id),pagos=D.movs.filter(m=>m.pedidoId==id);
   preguntar(`Vas a borrar el pedido de <b>${esc(nomCli(p))}</b> (${fmt(p.total)}).${pagos.length?`<br><br>También se borran los ${plural(pagos.length,'pago','pagos')} que anotaste de este pedido.`:''}<br><br>Los productos vuelven al inventario.`,'Sí, borrar',()=>{
@@ -1936,8 +1962,8 @@ const A={
  reciboEnviar:()=>reciboEnviar(),
  reciboGuardar:()=>{if(RECIBO)descargar(RECIBO.blob,RECIBO.nombre)},
  vistaP:v=>{VISTA_P=v;SEM=0;pintar();window.scrollTo(0,0)},
- verAvance:()=>irHoy(),
- avIr:k=>{const el=$('#av-'+k);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});else irHoy()},
+ verAvance:()=>irHoy(''),
+ avIr:k=>{if(TAB=='pedidos'&&VISTA_P=='avance'){AV_SEL=k;pintar()}else irHoy(k)},
  sem:d=>{SEM+=+d;pintar()},
  fotoAdd:id=>fotoAdd(id),
  avisosActivar:()=>avisosActivar(),
@@ -1949,7 +1975,8 @@ const A={
  pgMet:(v,b)=>{PG.met=PG.met==v?'':v;$$('#pg-met .chip').forEach(x=>x.classList.toggle('on',x.dataset.id==PG.met))},
  pgMon:(v,b)=>{PG.bs=v=='bs';$$('[data-a=pgMon]').forEach(x=>x.classList.toggle('on',x==b));$('#pg-bs').hidden=!PG.bs;if(PG.bs){bsEco();const i=$('#sf [name=bs]');if(i&&!i.value)i.focus()}},
  etapa:(id,b)=>{const p=ped(id);if(!p||p.entregado)return;const e=b.dataset.e;if(!ETAPAS.some(x=>x[0]==e))return;
-  p.etapa=e;guardar();if(e=='listo')avisarListo(p)},
+  const enAv=TAB=='pedidos'&&VISTA_P=='avance';if(enAv)AV_SALTO=e;
+  p.etapa=e;guardar();if(e=='listo')avisarListo(p);else if(enAv&&e=='haciendo')aviso('Pasó a «En proceso»')},
  vistaC:v=>{VISTA_C=v;pintar();window.scrollTo(0,0)},
  verInteresadas:()=>{VISTA_C='interesadas';irA('clientas')},
  verCerradas:()=>{VER_CERRADAS=!VER_CERRADAS;pintar()},
@@ -2002,7 +2029,7 @@ document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='cp-in')
 cargar();
 /* al tocar el aviso de la mañana se abre "Cómo van" (./?ir=hoy) */
 const IR0=new URLSearchParams(location.search).get('ir');
-if(IR0=='hoy'){VISTA_P='avance';irA('pedidos')}else irA('inicio');
+if(IR0=='hoy'){AV_SEL='hoy';VISTA_P='avance';irA('pedidos')}else irA('inicio');
 if(IR0)try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.ir=='hoy')irHoy()});
 arrancarNube();

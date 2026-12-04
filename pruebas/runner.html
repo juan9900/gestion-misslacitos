@@ -537,31 +537,37 @@ async function T(nombre,fn){try{await fn()}catch(e){ok(nombre+' (excepción)',fa
   E(`D.pedidos.push(
    {id:'av1',clienteId:D.clientas[0].id,items:[{pid:'',nombre:'Lazo',cant:2,precio:300}],total:600,pagoPrevio:600,detalle:'',entrega:'${h}',entregado:false,fecha:'${h}'},
    {id:'av2',clienteId:'',items:[{pid:'',nombre:'Coronita',cant:1,precio:800}],total:800,pagoPrevio:0,detalle:'',entrega:'${ayer}',entregado:false,etapa:'haciendo',fecha:'${ayer}'});guardar()`);
-  E("VISTA_P='lista';irA('pedidos')");clic('[data-a=vistaP][data-id=avance]');await wait(100);
-  const txt=()=>q('#pg-pedidos').textContent;
-  ok('31a hay pestaña Cómo van con las cuatro etapas',/Por hacer/.test(txt())&&/En proceso/.test(txt())&&/Listos/.test(txt())&&/Entregados/.test(txt()),txt().slice(0,200));
-  ok('31b tu día muestra lo de hoy y lo atrasado',/Atrasados/.test(q('#av-hoy').textContent)&&/Para entregar hoy/.test(q('#av-hoy').textContent),q('#av-hoy').textContent);
-  ok('31c la cuenta coincide con los pedidos',+q('[data-a=avIr][data-id=haciendo] b').textContent==E("D.pedidos.filter(p=>!p.entregado&&etapaDe(p)=='haciendo').length"));
+  E("AV_SEL='';VISTA_P='lista';irA('pedidos')");clic('[data-a=vistaP][data-id=avance]');await wait(100);
+  const txt=()=>q('#pg-pedidos').textContent,tab=k=>clic('#pg-pedidos [data-a=avIr][data-id='+k+']'),secs=()=>d.querySelectorAll('.av-sec').length;
+  ok('31a hay botones para Hoy y las cuatro etapas',['hoy','anotado','haciendo','listo','entregado'].every(k=>!!q('#pg-pedidos [data-a=avIr][data-id='+k+']')),txt().slice(0,200));
+  ok('31b abre en Hoy con lo de hoy y lo atrasado, y solo esa lista',E('AV_SEL')=='hoy'&&secs()==1&&/Atrasados/.test(q('#av-hoy').textContent)&&/Para entregar hoy/.test(q('#av-hoy').textContent),{sel:E('AV_SEL'),secs:secs()});
+  ok('31c la cuenta coincide con los pedidos',+q('#pg-pedidos [data-a=avIr][data-id=haciendo] b').textContent==E("D.pedidos.filter(p=>!p.entregado&&etapaDe(p)=='haciendo').length"));
+  tab('anotado');
+  ok('31c2 al tocar Por hacer se ve solo esa lista y el botón queda marcado',secs()==1&&!!q('#av-anotado')&&!q('#av-hoy')&&q('#pg-pedidos [data-a=avIr][data-id=anotado]').classList.contains('on')&&!q('#pg-pedidos [data-a=avIr][data-id=hoy]').classList.contains('on'));
+  ok('31c3 cabe sin bajar: la lista empieza dentro de la pantalla',q('.av-lista').getBoundingClientRect().top<w.innerHeight-80,Math.round(q('.av-lista').getBoundingClientRect().top));
   clic('#av-anotado [data-a=etapa][data-id=av1]');await wait(50);
-  ok('31d Empezar lo pasa a En proceso',E("ped('av1').etapa")=='haciendo'&&!!q('#av-haciendo [data-id=av1]'));
+  ok('31d Empezar lo pasa a En proceso y avisa',E("ped('av1').etapa")=='haciendo'&&!q('#av-anotado [data-id=av1]')&&/En proceso/.test(q('#toast').textContent)&&q('#pg-pedidos [data-a=avIr][data-id=haciendo]').classList.contains('salto'),q('#toast').textContent);
+  tab('haciendo');ok('31d2 aparece en En proceso',!!q('#av-haciendo [data-id=av1]'));
   clic('#av-haciendo [data-a=etapa][data-id=av1]');await wait(50);if(hojaAbierta())clic('[data-a=cerrar]');
-  ok('31e Listo lo pasa a Listos',E("ped('av1').etapa")=='listo'&&!!q('#av-listo [data-id=av1]'));
+  tab('listo');ok('31e Listo lo pasa a Listos',E("ped('av1').etapa")=='listo'&&!!q('#av-listo [data-id=av1]'));
   clic('#av-listo [data-a=recEntregar][data-id=av1]');enviar();await wait(50);
-  ok('31f Entregué lo manda a Entregados con la fecha',E("ped('av1').entregado")&&E("ped('av1').entregadoEl")==h&&!!q('#av-entregado [data-id=av1]'));
+  tab('entregado');ok('31f Entregué lo manda a Entregados con la fecha',E("ped('av1').entregado")&&E("ped('av1').entregadoEl")==h&&!!q('#av-entregado [data-id=av1]'));
+  tab('listo');ok('31f2 una etapa vacía lo dice claro',/No hay pedidos listos/.test(q('#av-listo').textContent),q('#av-listo').textContent);
+  tab('hoy');
   ok('31g2 el nombre de la clienta se lee completo (no se aprieta)',[...d.querySelectorAll('.av-row .tx b')].every(b=>b.getBoundingClientRect().width>120&&b.getBoundingClientRect().height<60),[...d.querySelectorAll('.av-row .tx b')].map(b=>Math.round(b.getBoundingClientRect().width)));
   ok('31g la vista no se sale de la pantalla',d.documentElement.scrollWidth<=w.innerWidth+1,{sw:d.documentElement.scrollWidth,iw:w.innerWidth});
-  ok('31h Inicio muestra el resumen y lleva a Cómo van',(E("irA('inicio')"),!!q('[data-a=verAvance]'))&&(clic('[data-a=verAvance]'),E('TAB')=='pedidos'&&E('VISTA_P')=='avance'));
+  ok('31h Inicio muestra el resumen y cada botón lleva a su etapa',(E("irA('inicio')"),!!q('[data-a=verAvance]'))&&(clic('#pg-inicio [data-a=avIr][data-id=haciendo]'),E('TAB')=='pedidos'&&E('VISTA_P')=='avance'&&E('AV_SEL')=='haciendo'&&!!q('#av-haciendo')));
   /* tiempo real: otro teléfono marca av2 como listo y este lo ve sin tocar nada */
   ok('31i escucha cambios en vivo',!!w.__RT&&/En vivo/.test(q('.vivo').textContent),q('.vivo')&&q('.vivo').textContent);
   await sync();
   setSrv(sv=>{const r=sv.rows['pedidos:av2'];r.data.etapa='listo';sv.clock++;r.actualizado=new Date(1.8e12+sv.clock*1000).toISOString()});
   w.__RT.fire();for(let i=0;i<20&&E("ped('av2').etapa")!='listo';i++)await wait(100);
-  ok('31j un cambio de otro teléfono aparece solo',E("ped('av2').etapa")=='listo'&&!!q('#av-listo [data-id=av2]'));
-  /* tocar el aviso: la app abre en Cómo van */
+  ok('31j un cambio de otro teléfono aparece solo',E("ped('av2').etapa")=='listo'&&!q('#av-haciendo [data-id=av2]')&&+q('#pg-pedidos [data-a=avIr][data-id=listo] b').textContent==1,q('#pg-pedidos [data-a=avIr][data-id=listo] b').textContent);
+  /* tocar el aviso: la app abre en Cómo van, en Hoy */
   await new Promise(r=>{fr.onload=r;fr.src='index.html?ir=hoy&'+Date.now()});w=fr.contentWindow;d=w.document;await wait(600);
-  ok('31k al tocar el aviso abre Cómo van',E('TAB')=='pedidos'&&E('VISTA_P')=='avance'&&!/ir=hoy/.test(w.location.search));
+  ok('31k al tocar el aviso abre Cómo van en Hoy',E('TAB')=='pedidos'&&E('VISTA_P')=='avance'&&!!q('#av-hoy')&&!/ir=hoy/.test(w.location.search));
   E("irA('inicio')");E("irHoy()");
-  ok('31l si la app ya estaba abierta también va',E('TAB')=='pedidos'&&E('VISTA_P')=='avance');
+  ok('31l si la app ya estaba abierta también va',E('TAB')=='pedidos'&&E('VISTA_P')=='avance'&&E('AV_SEL')=='hoy');
  });
 
  await T('15 reportes PDF',async()=>{
